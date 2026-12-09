@@ -1,0 +1,380 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered GangaSail user profile with role and approval status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["CUSTOMER", "BOAT_OWNER", "AGENT", "SUPER_ADMIN"] },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "SUSPENDED"] },
+        "referralCode": { "type": "string" },
+        "permitNumber": { "type": "string" },
+        "ghatId": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "approvalStatus", "active", "createdAt", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted registry of Super Admin UIDs.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global GangaSail commission rates, offline payment methods, and Varanasi business rules.",
+      "type": "object",
+      "properties": {
+        "platformCommissionRate": { "type": "number" },
+        "agentCommissionRate": { "type": "number" },
+        "ownerCommissionRate": { "type": "number" },
+        "enabledPaymentMethods": { "type": "array" },
+        "varanasiOnlyEnforced": { "type": "boolean" },
+        "cancellationHoursFree": { "type": "integer" },
+        "adminPinHash": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platformCommissionRate", "agentCommissionRate", "ownerCommissionRate", "enabledPaymentMethods", "varanasiOnlyEnforced", "cancellationHoursFree", "updatedByUid", "updatedAt"]
+    },
+    "CommissionHistory": {
+      "title": "CommissionHistory",
+      "description": "Immutable audit log of Super Admin commission rate changes.",
+      "type": "object",
+      "properties": {
+        "previousPlatformRate": { "type": "number" },
+        "newPlatformRate": { "type": "number" },
+        "previousAgentRate": { "type": "number" },
+        "newAgentRate": { "type": "number" },
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["previousPlatformRate", "newPlatformRate", "previousAgentRate", "newAgentRate", "adminUid", "adminEmail", "reason", "createdAt"]
+    },
+    "Ghat": {
+      "title": "Ghat",
+      "description": "Admin-approved Varanasi boarding ghat location.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "zone": { "type": "string" },
+        "description": { "type": "string" },
+        "landmark": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "zone", "description", "landmark", "active", "createdAt", "updatedAt"]
+    },
+    "Boat": {
+      "title": "Boat",
+      "description": "Varanasi boat listing owned by a registered boat owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["ROWBOAT", "BAJRA", "MOTOR_BOAT", "HERITAGE_CRUISE"] },
+        "description": { "type": "string" },
+        "capacity": { "type": "integer" },
+        "basePrice": { "type": "number" },
+        "ghatId": { "type": "string" },
+        "ghatName": { "type": "string" },
+        "city": { "type": "string" },
+        "permitNumber": { "type": "string" },
+        "safetyEquipment": { "type": "array" },
+        "availableSlots": { "type": "array" },
+        "imageResKey": { "type": "string" },
+        "photoUris": { "type": "array" },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"] },
+        "active": { "type": "boolean" },
+        "averageRating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "name", "category", "description", "capacity", "basePrice", "ghatId", "ghatName", "city", "permitNumber", "safetyEquipment", "availableSlots", "imageResKey", "approvalStatus", "active", "averageRating", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Boat booking with frozen server-style commission breakdown and QR verification code.",
+      "type": "object",
+      "properties": {
+        "bookingNumber": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "boatId": { "type": "string" },
+        "boatName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ghatId": { "type": "string" },
+        "ghatName": { "type": "string" },
+        "agentId": { "type": "string" },
+        "agentName": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "bookingDate": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "slotLockKey": { "type": "string" },
+        "passengerCount": { "type": "integer" },
+        "passengerNotes": { "type": "string" },
+        "basePrice": { "type": "number" },
+        "agentCommissionRate": { "type": "number" },
+        "agentCommissionAmount": { "type": "number" },
+        "platformCommissionRate": { "type": "number" },
+        "platformCommissionAmount": { "type": "number" },
+        "finalPrice": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "outstandingBalance": { "type": "number" },
+        "status": { "type": "string" },
+        "verificationCode": { "type": "string" },
+        "qrVerified": { "type": "boolean" },
+        "qrVerifiedAt": { "type": "string", "format": "date-time" },
+        "qrVerifiedByUid": { "type": "string" },
+        "commissionCredited": { "type": "boolean" },
+        "ownerPayoutStatus": { "type": "string", "enum": ["UNPAID", "PAID"] },
+        "agentPayoutStatus": { "type": "string", "enum": ["NONE", "UNPAID", "PAID"] },
+        "cancellationReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingNumber", "createdByUid", "customerId", "customerName", "customerPhone", "boatId", "boatName", "ownerId", "ownerName", "ghatId", "ghatName", "bookingDate", "timeSlot", "slotLockKey", "passengerCount", "basePrice", "agentCommissionRate", "agentCommissionAmount", "platformCommissionRate", "platformCommissionAmount", "finalPrice", "amountPaid", "outstandingBalance", "status", "verificationCode", "qrVerified", "commissionCredited", "ownerPayoutStatus", "agentPayoutStatus", "createdAt", "updatedAt"]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "Transactional availability lock preventing double bookings for a boat/date/slot.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string" },
+        "boatId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "bookingDate": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "boatId", "ownerId", "customerId", "createdByUid", "bookingDate", "timeSlot", "active", "createdAt", "updatedAt"]
+    },
+    "OfflinePayment": {
+      "title": "OfflinePayment",
+      "description": "Super Admin verified offline cash payment ledger entry.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string" },
+        "bookingNumber": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["CASH_AT_BOARDING", "CASH_TO_BOAT_REP", "CASH_TO_AGENT_REP"] },
+        "collectionDateMillis": { "type": "integer" },
+        "collectorName": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "recordedByAdminUid": { "type": "string" },
+        "recordedByAdminEmail": { "type": "string" },
+        "paymentStatus": { "type": "string", "enum": ["VERIFIED", "VOIDED"] },
+        "voidReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "bookingNumber", "ownerId", "customerId", "amount", "paymentMethod", "collectionDateMillis", "collectorName", "referenceNumber", "recordedByAdminUid", "recordedByAdminEmail", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "RefundRecord": {
+      "title": "RefundRecord",
+      "description": "Refund request and Super Admin approval record.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string" },
+        "bookingNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "amount": { "type": "number" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["REFUND_PENDING", "APPROVED", "REFUNDED", "REJECTED"] },
+        "processedByAdminUid": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "bookingNumber", "customerId", "customerName", "amount", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "PayoutRecord": {
+      "title": "PayoutRecord",
+      "description": "Owner payout or Agent commission payout/withdrawal record.",
+      "type": "object",
+      "properties": {
+        "payoutType": { "type": "string", "enum": ["OWNER_PAYOUT", "AGENT_PAYOUT"] },
+        "recipientId": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "bookingNumber": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PAID"] },
+        "processedByAdminUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["payoutType", "recipientId", "recipientName", "bookingId", "bookingNumber", "amount", "paymentMethod", "status", "createdAt", "updatedAt"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Public agent referral code mapping without PII.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "agentUid": { "type": "string" },
+        "agentName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "agentUid", "agentName", "active", "createdAt"]
+    },
+    "BoatReview": {
+      "title": "BoatReview",
+      "description": "Customer review for a completed Varanasi boat trip.",
+      "type": "object",
+      "properties": {
+        "boatId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["boatId", "bookingId", "customerId", "customerName", "rating", "comment", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Role-targeted notification message.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "title", "message", "category", "read", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer or partner support inquiry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userRole": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userRole", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security, commission, and financial audit log.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "targetType", "targetId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles with strict RBAC."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Exclusive Super Admin registry."
+    },
+    "/platform_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global commission rates and offline payment rules."
+    },
+    "/commission_history/{historyId}": {
+      "schema": { "$ref": "#/entities/CommissionHistory" },
+      "description": "Immutable commission rate audit history."
+    },
+    "/ghats/{ghatId}": {
+      "schema": { "$ref": "#/entities/Ghat" },
+      "description": "Admin-approved Varanasi boarding ghats."
+    },
+    "/boats/{boatId}": {
+      "schema": { "$ref": "#/entities/Boat" },
+      "description": "Registered Varanasi boats."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Customer boat bookings with frozen commission breakdown."
+    },
+    "/slot_locks/{lockId}": {
+      "schema": { "$ref": "#/entities/SlotLock" },
+      "description": "Double-booking prevention slot locks."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/OfflinePayment" },
+      "description": "Super Admin verified offline cash payment ledger."
+    },
+    "/refunds/{refundId}": {
+      "schema": { "$ref": "#/entities/RefundRecord" },
+      "description": "Refund requests and approvals."
+    },
+    "/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRecord" },
+      "description": "Owner and Agent payouts."
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCode" },
+      "description": "Public agent referral code mapping."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/BoatReview" },
+      "description": "Verified trip reviews."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User and Admin notifications."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support tickets."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and financial audit trail."
+    }
+  }
+}

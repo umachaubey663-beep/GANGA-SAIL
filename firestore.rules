@@ -1,0 +1,494 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isBootstrappedSuperAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'umachaubey663@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedSuperAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    function isValidTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
+             data.role in ['CUSTOMER', 'BOAT_OWNER', 'AGENT', 'SUPER_ADMIN'] &&
+             data.approvalStatus in ['PENDING', 'APPROVED', 'SUSPENDED'] &&
+             (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 32)) &&
+             (!('permitNumber' in data) || (data.permitNumber is string && data.permitNumber.size() <= 64)) &&
+             (!('ghatId' in data) || (data.ghatId is string && data.ghatId.size() <= 128)) &&
+             data.active is bool &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.platformCommissionRate is number && data.platformCommissionRate >= 0.0 && data.platformCommissionRate <= 0.50 &&
+             data.agentCommissionRate is number && data.agentCommissionRate >= 0.0 && data.agentCommissionRate <= 0.30 &&
+             data.ownerCommissionRate is number && data.ownerCommissionRate == 0.0 &&
+             data.enabledPaymentMethods is list && data.enabledPaymentMethods.size() >= 1 && data.enabledPaymentMethods.size() <= 5 &&
+             data.varanasiOnlyEnforced is bool &&
+             data.cancellationHoursFree is int && data.cancellationHoursFree >= 0 && data.cancellationHoursFree <= 168 &&
+             (!('adminPinHash' in data) || (data.adminPinHash is string && data.adminPinHash.size() <= 128)) &&
+             data.updatedByUid is string && data.updatedByUid.size() <= 128 &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidCommissionHistory(data) {
+      return data.previousPlatformRate is number && data.newPlatformRate is number &&
+             data.previousAgentRate is number && data.newAgentRate is number &&
+             data.adminUid is string && data.adminUid.size() <= 128 &&
+             data.adminEmail is string && data.adminEmail.size() <= 200 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300 &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidGhat(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.zone is string && data.zone.size() >= 2 && data.zone.size() <= 80 &&
+             data.description is string && data.description.size() <= 400 &&
+             data.landmark is string && data.landmark.size() <= 150 &&
+             data.active is bool &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidBoat(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.category in ['ROWBOAT', 'BAJRA', 'MOTOR_BOAT', 'HERITAGE_CRUISE'] &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.capacity is int && data.capacity >= 1 && data.capacity <= 200 &&
+             data.basePrice is number && data.basePrice > 0.0 && data.basePrice <= 500000.0 &&
+             data.ghatId is string && data.ghatId.size() >= 1 && data.ghatId.size() <= 128 &&
+             data.ghatName is string && data.ghatName.size() >= 2 && data.ghatName.size() <= 100 &&
+             data.city == 'Varanasi' &&
+             data.permitNumber is string && data.permitNumber.size() >= 2 && data.permitNumber.size() <= 64 &&
+             data.safetyEquipment is list && data.safetyEquipment.size() <= 15 &&
+             data.availableSlots is list && data.availableSlots.size() >= 1 && data.availableSlots.size() <= 12 &&
+             data.imageResKey is string && data.imageResKey.size() <= 80 &&
+             (!('photoUris' in data) || (data.photoUris is list && data.photoUris.size() <= 6)) &&
+             data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'] &&
+             data.active is bool &&
+             data.averageRating is number && data.averageRating >= 0.0 && data.averageRating <= 5.0 &&
+             data.reviewCount is int && data.reviewCount >= 0 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidBooking(data) {
+      return data.bookingNumber is string && data.bookingNumber.size() >= 4 && data.bookingNumber.size() <= 40 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 25 &&
+             data.boatId is string && data.boatId.size() >= 1 && data.boatId.size() <= 128 &&
+             data.boatName is string && data.boatName.size() >= 1 && data.boatName.size() <= 100 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.ghatId is string && data.ghatId.size() >= 1 && data.ghatId.size() <= 128 &&
+             data.ghatName is string && data.ghatName.size() >= 1 && data.ghatName.size() <= 100 &&
+             (!('agentId' in data) || (data.agentId is string && data.agentId.size() <= 128 && data.agentId != data.customerId)) &&
+             (!('agentName' in data) || (data.agentName is string && data.agentName.size() <= 100)) &&
+             (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 32)) &&
+             data.bookingDate is string && data.bookingDate.size() == 10 &&
+             data.timeSlot is string && data.timeSlot.size() >= 2 && data.timeSlot.size() <= 60 &&
+             data.slotLockKey is string && data.slotLockKey.size() >= 4 && data.slotLockKey.size() <= 128 &&
+             data.passengerCount is int && data.passengerCount >= 1 && data.passengerCount <= 200 &&
+             (!('passengerNotes' in data) || (data.passengerNotes is string && data.passengerNotes.size() <= 400)) &&
+             data.basePrice is number && data.basePrice > 0.0 &&
+             data.agentCommissionRate is number && data.agentCommissionRate >= 0.0 &&
+             data.agentCommissionAmount is number && data.agentCommissionAmount >= 0.0 &&
+             data.platformCommissionRate is number && data.platformCommissionRate >= 0.0 &&
+             data.platformCommissionAmount is number && data.platformCommissionAmount >= 0.0 &&
+             data.finalPrice is number && data.finalPrice >= data.basePrice &&
+             data.amountPaid is number && data.amountPaid >= 0.0 && data.amountPaid <= data.finalPrice &&
+             data.outstandingBalance is number && data.outstandingBalance >= 0.0 && data.outstandingBalance <= data.finalPrice &&
+             data.status in ['BOOKING_REQUESTED', 'BOOKING_CONFIRMED', 'PAYMENT_PENDING', 'PARTIALLY_PAID', 'FULLY_PAID', 'BOARDED', 'COMPLETED', 'CANCELLED', 'REFUND_PENDING', 'REFUNDED'] &&
+             data.verificationCode is string && data.verificationCode.size() >= 4 && data.verificationCode.size() <= 32 &&
+             data.qrVerified is bool &&
+             (!('qrVerifiedAt' in data) || isValidTs(data.qrVerifiedAt)) &&
+             (!('qrVerifiedByUid' in data) || (data.qrVerifiedByUid is string && data.qrVerifiedByUid.size() <= 128)) &&
+             data.commissionCredited is bool &&
+             data.ownerPayoutStatus in ['UNPAID', 'PAID'] &&
+             data.agentPayoutStatus in ['NONE', 'UNPAID', 'PAID'] &&
+             (!('cancellationReason' in data) || (data.cancellationReason is string && data.cancellationReason.size() <= 300)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidSlotLock(data) {
+      return data.bookingId is string && data.bookingId.size() <= 128 &&
+             data.boatId is string && data.boatId.size() <= 128 &&
+             data.ownerId is string && data.ownerId.size() <= 128 &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             data.bookingDate is string && data.bookingDate.size() == 10 &&
+             data.timeSlot is string && data.timeSlot.size() <= 60 &&
+             data.active is bool &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidPayment(data) {
+      return data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+             data.bookingNumber is string && data.bookingNumber.size() <= 40 &&
+             data.ownerId is string && data.ownerId.size() <= 128 &&
+             (!('agentId' in data) || (data.agentId is string && data.agentId.size() <= 128)) &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.amount is number && data.amount > 0.0 &&
+             data.paymentMethod in ['CASH_AT_BOARDING', 'CASH_TO_BOAT_REP', 'CASH_TO_AGENT_REP'] &&
+             data.collectionDateMillis is int && data.collectionDateMillis > 0 &&
+             data.collectorName is string && data.collectorName.size() >= 2 && data.collectorName.size() <= 100 &&
+             data.referenceNumber is string && data.referenceNumber.size() >= 2 && data.referenceNumber.size() <= 80 &&
+             data.recordedByAdminUid is string && data.recordedByAdminUid.size() <= 128 &&
+             data.recordedByAdminEmail is string && data.recordedByAdminEmail.size() <= 200 &&
+             data.paymentStatus in ['VERIFIED', 'VOIDED'] &&
+             (!('voidReason' in data) || (data.voidReason is string && data.voidReason.size() <= 300)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidRefund(data) {
+      return data.bookingId is string && data.bookingId.size() <= 128 &&
+             data.bookingNumber is string && data.bookingNumber.size() <= 40 &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() <= 100 &&
+             data.amount is number && data.amount > 0.0 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300 &&
+             data.status in ['REFUND_PENDING', 'APPROVED', 'REFUNDED', 'REJECTED'] &&
+             (!('processedByAdminUid' in data) || (data.processedByAdminUid is string && data.processedByAdminUid.size() <= 128)) &&
+             (!('referenceNumber' in data) || (data.referenceNumber is string && data.referenceNumber.size() <= 80)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidPayout(data) {
+      return data.payoutType in ['OWNER_PAYOUT', 'AGENT_PAYOUT'] &&
+             data.recipientId is string && data.recipientId.size() <= 128 &&
+             data.recipientName is string && data.recipientName.size() <= 100 &&
+             data.bookingId is string && data.bookingId.size() <= 128 &&
+             data.bookingNumber is string && data.bookingNumber.size() <= 40 &&
+             data.amount is number && data.amount > 0.0 &&
+             data.paymentMethod is string && data.paymentMethod.size() <= 80 &&
+             (!('referenceNumber' in data) || (data.referenceNumber is string && data.referenceNumber.size() <= 80)) &&
+             data.status in ['PENDING', 'PAID'] &&
+             (!('processedByAdminUid' in data) || (data.processedByAdminUid is string && data.processedByAdminUid.size() <= 128)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidReferralCode(data) {
+      return data.code is string && data.code.size() >= 3 && data.code.size() <= 32 &&
+             data.agentUid is string && data.agentUid.size() <= 128 &&
+             data.agentName is string && data.agentName.size() <= 100 &&
+             data.active is bool &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidReview(data) {
+      return data.boatId is string && data.boatId.size() <= 128 &&
+             data.bookingId is string && data.bookingId.size() <= 128 &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() <= 100 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() <= 600 &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientUid is string && data.recipientUid.size() <= 128 &&
+             data.title is string && data.title.size() <= 120 &&
+             data.message is string && data.message.size() <= 500 &&
+             data.category is string && data.category.size() <= 60 &&
+             data.read is bool &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() <= 100 &&
+             data.userRole is string && data.userRole.size() <= 40 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+             (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 1000)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() <= 200 &&
+             data.actorRole is string && data.actorRole.size() <= 40 &&
+             data.action is string && data.action.size() <= 100 &&
+             data.targetType is string && data.targetType.size() <= 80 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.details is string && data.details.size() <= 600 &&
+             isValidTs(data.createdAt);
+    }
+
+    // 4. Collection Rules
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      // Users cannot self-register as SUPER_ADMIN or self-approve as BOAT_OWNER/AGENT
+      allow create: if isValidId(userId) && isSignedIn() &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == userId &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'approvalStatus', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'role', 'approvalStatus', 'referralCode', 'permitNumber', 'ghatId', 'active', 'createdAt', 'updatedAt']) &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role in ['CUSTOMER', 'BOAT_OWNER', 'AGENT'] &&
+                           ((incoming().role == 'CUSTOMER' && incoming().approvalStatus == 'APPROVED') ||
+                            (incoming().role in ['BOAT_OWNER', 'AGENT'] && incoming().approvalStatus == 'PENDING'))
+                         )
+                       );
+
+      allow update: if isValidId(userId) && isSignedIn() &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == existing().role &&
+                           incoming().approvalStatus == existing().approvalStatus &&
+                           incoming().active == existing().active &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'permitNumber', 'ghatId', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /platform_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidPlatformSettings(incoming());
+      allow delete: if false;
+    }
+
+    match /commission_history/{historyId} {
+      allow get: if isValidId(historyId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(historyId) && isAdmin() && isValidCommissionHistory(incoming()) && incoming().adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /ghats/{ghatId} {
+      allow get: if isValidId(ghatId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create, update: if isValidId(ghatId) && isAdmin() && isValidGhat(incoming());
+      allow delete: if isValidId(ghatId) && isAdmin();
+    }
+
+    match /boats/{boatId} {
+      allow get: if isValidId(boatId) && isSignedIn() && (existing().approvalStatus == 'APPROVED' || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().approvalStatus == 'APPROVED' || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(boatId) && isSignedIn() &&
+                       isValidBoat(incoming()) &&
+                       incoming().city == 'Varanasi' &&
+                       exists(/databases/$(database)/documents/ghats/$(incoming().ghatId)) &&
+                       get(/databases/$(database)/documents/ghats/$(incoming().ghatId)).data.active == true &&
+                       (
+                         isAdmin() ||
+                         (incoming().ownerId == request.auth.uid && incoming().approvalStatus == 'PENDING')
+                       );
+
+      allow update: if isValidId(boatId) && isSignedIn() &&
+                       isValidBoat(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().city == 'Varanasi' &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           incoming().approvalStatus == existing().approvalStatus &&
+                           incoming().averageRating == existing().averageRating &&
+                           incoming().reviewCount == existing().reviewCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'capacity', 'basePrice', 'ghatId', 'ghatName', 'permitNumber', 'safetyEquipment', 'availableSlots', 'imageResKey', 'photoUris', 'active', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(boatId) && isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() &&
+                    (existing().customerId == request.auth.uid || existing().ownerId == request.auth.uid || existing().agentId == request.auth.uid || existing().createdByUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (existing().customerId == request.auth.uid || existing().ownerId == request.auth.uid || existing().agentId == request.auth.uid || existing().createdByUid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(bookingId) && isSignedIn() &&
+                       isValidBooking(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().status == 'BOOKING_REQUESTED' &&
+                       incoming().amountPaid == 0.0 &&
+                       incoming().outstandingBalance == incoming().finalPrice &&
+                       incoming().qrVerified == false &&
+                       incoming().commissionCredited == false &&
+                       incoming().ownerPayoutStatus == 'UNPAID' &&
+                       exists(/databases/$(database)/documents/boats/$(incoming().boatId)) &&
+                       get(/databases/$(database)/documents/boats/$(incoming().boatId)).data.approvalStatus == 'APPROVED' &&
+                       (
+                         incoming().customerId == request.auth.uid ||
+                         (
+                           'agentId' in incoming() &&
+                           incoming().agentId == request.auth.uid &&
+                           incoming().customerId != request.auth.uid &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'AGENT' &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approvalStatus == 'APPROVED'
+                         )
+                       );
+
+      allow update: if isValidId(bookingId) && isSignedIn() &&
+                       isValidBooking(incoming()) &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().boatId == existing().boatId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         // Boat Owner Action 1: Accept or reject booking request
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           existing().status == 'BOOKING_REQUESTED' &&
+                           incoming().status in ['BOOKING_CONFIRMED', 'CANCELLED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellationReason', 'updatedAt'])
+                         ) ||
+                         // Boat Owner Action 2: QR Boarding Verification (once only, never marks payment received)
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           existing().qrVerified == false &&
+                           incoming().qrVerified == true &&
+                           existing().status in ['BOOKING_CONFIRMED', 'PAYMENT_PENDING', 'PARTIALLY_PAID', 'FULLY_PAID'] &&
+                           incoming().status in ['BOARDED', 'COMPLETED'] &&
+                           incoming().qrVerifiedByUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['qrVerified', 'qrVerifiedAt', 'qrVerifiedByUid', 'status', 'updatedAt'])
+                         ) ||
+                         // Customer Action: Cancel booking (triggers REFUND_PENDING if payments exist)
+                         (
+                           (existing().customerId == request.auth.uid || existing().createdByUid == request.auth.uid) &&
+                           existing().status in ['BOOKING_REQUESTED', 'BOOKING_CONFIRMED', 'PAYMENT_PENDING', 'PARTIALLY_PAID', 'FULLY_PAID'] &&
+                           (
+                             (existing().amountPaid == 0.0 && incoming().status == 'CANCELLED') ||
+                             (existing().amountPaid > 0.0 && incoming().status == 'REFUND_PENDING')
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellationReason', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin();
+    }
+
+    match /slot_locks/{lockId} {
+      allow get: if isValidId(lockId) && isSignedIn();
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isValidId(lockId) && isSignedIn() && isValidSlotLock(incoming()) && incoming().createdByUid == request.auth.uid && incoming().active == true;
+      allow update: if isValidId(lockId) && isSignedIn() && isValidSlotLock(incoming()) &&
+                       (isAdmin() || existing().ownerId == request.auth.uid || existing().customerId == request.auth.uid || existing().createdByUid == request.auth.uid);
+      allow delete: if isValidId(lockId) && (isAdmin() || existing().ownerId == request.auth.uid || existing().customerId == request.auth.uid || existing().createdByUid == request.auth.uid);
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (isAdmin() || existing().customerId == request.auth.uid || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().customerId == request.auth.uid || existing().ownerId == request.auth.uid);
+      // ONLY Super Admin can record or void offline payments
+      allow create: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming()) && incoming().recordedByAdminUid == request.auth.uid && incoming().paymentStatus == 'VERIFIED';
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming()) && incoming().amount == existing().amount && incoming().bookingId == existing().bookingId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'voidReason', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /refunds/{refundId} {
+      allow get: if isValidId(refundId) && isSignedIn() && (isAdmin() || existing().customerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().customerId == request.auth.uid);
+      allow create: if isValidId(refundId) && isSignedIn() && isValidRefund(incoming()) && (isAdmin() || (incoming().customerId == request.auth.uid && incoming().status == 'REFUND_PENDING'));
+      allow update: if isValidId(refundId) && isAdmin() && isValidRefund(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn() && (isAdmin() || existing().recipientId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().recipientId == request.auth.uid);
+      allow create: if isValidId(payoutId) && isSignedIn() && isValidPayout(incoming()) &&
+                       (isAdmin() || (incoming().payoutType == 'AGENT_PAYOUT' && incoming().recipientId == request.auth.uid && incoming().status == 'PENDING'));
+      allow update: if isValidId(payoutId) && isAdmin() && isValidPayout(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /referral_codes/{code} {
+      allow get: if isValidId(code) && isSignedIn();
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isValidId(code) && isSignedIn() && isValidReferralCode(incoming()) && (isAdmin() || incoming().agentUid == request.auth.uid);
+      allow update: if isValidId(code) && isSignedIn() && isValidReferralCode(incoming()) && (isAdmin() || existing().agentUid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isSignedIn();
+      allow list: if isSignedIn() && existing().boatId is string;
+      allow create: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming()) && incoming().customerId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().recipientUid == request.auth.uid || (existing().recipientUid == 'ADMIN' && isAdmin()));
+      allow list: if isSignedIn() && (existing().recipientUid == request.auth.uid || (existing().recipientUid == 'ADMIN' && isAdmin()));
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming());
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) &&
+                       (isAdmin() || (existing().recipientUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read'])));
+      allow delete: if isAdmin();
+    }
+
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isValidId(ticketId) && isSignedIn() && isValidSupportTicket(incoming()) && incoming().userId == request.auth.uid && incoming().status == 'OPEN';
+      allow update: if isValidId(ticketId) && isAdmin() && isValidSupportTicket(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isSignedIn() && isValidAuditLog(incoming()) && incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

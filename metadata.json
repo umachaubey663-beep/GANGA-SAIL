@@ -1,0 +1,6 @@
+{
+  "name": "GangaSail",
+  "description": "Varanasi boat booking marketplace connecting boat owners, tourists, booking agents, and super admin with offline cash settlement and QR verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
